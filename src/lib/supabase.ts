@@ -77,11 +77,26 @@ export interface InventoryItem {
   name: string;
   code: string | null;
   category: string | null;
+  presentation: string | null;
+  category_id: string | null;
+  unit_id: string | null;
   price_usd: number;
   stock: number;
   min_stock: number;
   notes: string | null;
   created_by: string | null;
+}
+
+export interface InventoryCategory {
+  id: string;
+  name: string;
+  sort_order: number;
+}
+
+export interface InventoryUnit {
+  id: string;
+  name: string;
+  sort_order: number;
 }
 
 export interface InventoryMovement {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase, STATEMENT_CLASSIFICATIONS, type PaymentMethod, type Sale, type CashBack, type Tip, type Delivery, type InventoryItem, type InventoryMovement, type InventoryClosure, type Expense, type ExpenseCategory, type ExpenseSubcategory, type Supplier, type OpeningBalance, type BankMovement, type BankAccount, type AccountColumnMapping, type BankTransfer, type BankStatementRow } from '@/lib/supabase';
+import { supabase, STATEMENT_CLASSIFICATIONS, type PaymentMethod, type Sale, type CashBack, type Tip, type Delivery, type InventoryItem, type InventoryMovement, type InventoryClosure, type InventoryCategory, type InventoryUnit, type Expense, type ExpenseCategory, type ExpenseSubcategory, type Supplier, type OpeningBalance, type BankMovement, type BankAccount, type AccountColumnMapping, type BankTransfer, type BankStatementRow } from '@/lib/supabase';
 
 export interface AppData {
   methods: PaymentMethod[];
@@ -32,11 +32,15 @@ export interface AppData {
   deleteTip: (id: string) => Promise<void>;
   addDelivery: (d: Omit<Delivery, 'id' | 'notes' | 'description'> & { description?: string | null }) => Promise<void>;
   deleteDelivery: (id: string) => Promise<void>;
-  saveInventoryItem: (i: { id?: string; name: string; code: string | null; category: string | null; price_usd: number; stock: number; min_stock: number; notes: string | null; created_by?: string | null }) => Promise<void>;
+  saveInventoryItem: (i: { id?: string; name: string; presentation: string | null; category_id: string | null; unit_id: string | null; price_usd: number; stock: number; min_stock: number; notes: string | null; created_by?: string | null }) => Promise<void>;
   deleteInventoryItem: (id: string) => Promise<void>;
   addInventoryMovements: (values: (Omit<InventoryMovement, 'id' | 'notes' | 'created_by'> & { notes?: string | null })[]) => Promise<void>;
   deleteInventoryMovement: (id: string) => Promise<void>;
   saveInventoryClosure: (c: { period_month: string; opening_value_usd: number; closing_value_usd: number }) => Promise<void>;
+  saveInventoryCategory: (c: { id?: string; name: string }) => Promise<void>;
+  deleteInventoryCategory: (id: string) => Promise<void>;
+  saveInventoryUnit: (u: { id?: string; name: string }) => Promise<void>;
+  deleteInventoryUnit: (id: string) => Promise<void>;
   saveMethod: (m: Omit<PaymentMethod, 'id' | 'sort_order'> & { id?: string }) => Promise<void>;
   toggleMethod: (id: string, active: boolean) => Promise<void>;
   deleteMethod: (id: string) => Promise<void>;
@@ -83,12 +87,14 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
   const [columnMappings, setColumnMappings] = useState<AccountColumnMapping[]>([]);
   const [transfers, setTransfers] = useState<BankTransfer[]>([]);
   const [statementRows, setStatementRows] = useState<BankStatementRow[]>([]);
+  const [inventoryCategories, setInventoryCategories] = useState<InventoryCategory[]>([]);
+  const [inventoryUnits, setInventoryUnits] = useState<InventoryUnit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [m, s, c, t, dl, inv, invm, invc, ex, ec, es, sup, ob, bm, ba, acm, bt, bsr] = await Promise.all([
+      const [m, s, c, t, dl, inv, invm, invc, ex, ec, es, sup, ob, bm, ba, acm, bt, bsr, invc2, invu] = await Promise.all([
 	supabase.from('payment_methods').select('*').order('sort_order'),
 	supabase.from('sales').select('*').order('sale_date', { ascending: false }).order('created_at', { ascending: false }),
 	supabase.from('cash_backs').select('*').order('entry_date', { ascending: false }).order('created_at', { ascending: false }),
@@ -107,6 +113,8 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
         supabase.from('account_column_mappings').select('*'),
         supabase.from('bank_transfers').select('*').order('transfer_date', { ascending: false }),
         supabase.from('bank_statement_rows').select('*').order('movement_date', { ascending: false }),
+        supabase.from('inventory_categories').select('*').order('sort_order'),
+        supabase.from('inventory_units').select('*').order('sort_order'),
       ]);
       if (m.error) throw m.error;
       if (s.error) throw s.error;
@@ -126,6 +134,8 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
       if (acm.error) throw acm.error;
       if (bt.error) throw bt.error;
       if (bsr.error) throw bsr.error;
+      if (invc2.error) throw invc2.error;
+      if (invu.error) throw invu.error;
       setMethods(m.data ?? []);
       setSales(s.data ?? []);
       setCashBacks(c.data ?? []);
@@ -144,6 +154,8 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
       setColumnMappings(acm.data ?? []);
       setTransfers(bt.data ?? []);
       setStatementRows(bsr.data ?? []);
+      setInventoryCategories(invc2.data ?? []);
+      setInventoryUnits(invu.data ?? []);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error al cargar los datos');
@@ -471,11 +483,48 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
     await refresh();
   };
 
+  const saveInventoryCategory: AppData['saveInventoryCategory'] = async (c) => {
+    if (c.id) {
+      const { error: err } = await supabase.from('inventory_categories').update({ name: c.name }).eq('id', c.id);
+      if (err) throw err;
+    } else {
+      const maxOrder = inventoryCategories.reduce((acc, x) => Math.max(acc, x.sort_order), 0);
+      const { error: err } = await supabase.from('inventory_categories').insert({ name: c.name, sort_order: maxOrder + 1 });
+      if (err) throw err;
+    }
+    await refresh();
+  };
+
+  const deleteInventoryCategory: AppData['deleteInventoryCategory'] = async (id) => {
+    const { error: err } = await supabase.from('inventory_categories').delete().eq('id', id);
+    if (err) throw err;
+    await refresh();
+  };
+
+  const saveInventoryUnit: AppData['saveInventoryUnit'] = async (u) => {
+    if (u.id) {
+      const { error: err } = await supabase.from('inventory_units').update({ name: u.name }).eq('id', u.id);
+      if (err) throw err;
+    } else {
+      const maxOrder = inventoryUnits.reduce((acc, x) => Math.max(acc, x.sort_order), 0);
+      const { error: err } = await supabase.from('inventory_units').insert({ name: u.name, sort_order: maxOrder + 1 });
+      if (err) throw err;
+    }
+    await refresh();
+  };
+
+  const deleteInventoryUnit: AppData['deleteInventoryUnit'] = async (id) => {
+    const { error: err } = await supabase.from('inventory_units').delete().eq('id', id);
+    if (err) throw err;
+    await refresh();
+  };
+
   return {
-    methods, sales, cashBacks, tips, deliveries, inventoryItems, inventoryMovements, inventoryClosures, expenses, expenseCategories, expenseSubcategories, suppliers, openingBalances, bankMovements, bankAccounts, columnMappings, transfers, statementRows, loading, error, refresh,
+    methods, sales, cashBacks, tips, deliveries, inventoryItems, inventoryMovements, inventoryClosures, inventoryCategories, inventoryUnits, expenses, expenseCategories, expenseSubcategories, suppliers, openingBalances, bankMovements, bankAccounts, columnMappings, transfers, statementRows, loading, error, refresh,
     addSales, updateSale, deleteSale,
     addCashBack, deleteCashBack, addTip, deleteTip, addDelivery, deleteDelivery,
     saveInventoryItem, deleteInventoryItem, addInventoryMovements, deleteInventoryMovement, saveInventoryClosure,
+    saveInventoryCategory, deleteInventoryCategory, saveInventoryUnit, deleteInventoryUnit,
     saveMethod, toggleMethod, deleteMethod,
     addExpenses, deleteExpense, saveCategory, deleteCategory, saveSubcategory, deleteSubcategory,
     saveSupplier, deleteSupplier, saveOpeningBalance, addBankMovements, deleteBankMovement,

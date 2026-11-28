@@ -293,6 +293,8 @@ export default function App() {
             items={data.inventoryItems}
             movements={data.inventoryMovements}
             closures={data.inventoryClosures}
+            categories={data.inventoryCategories}
+            units={data.inventoryUnits}
             refRate={data.openingBalances.find((b) => b.period_month === toISODate(endOfMonth(new Date())).slice(0, 7))?.ref_rate ?? 0}
             isAdmin={isAdmin}
             onSaveItem={data.saveInventoryItem}
@@ -300,6 +302,10 @@ export default function App() {
             onAddMovements={data.addInventoryMovements}
             onDeleteMovement={data.deleteInventoryMovement}
             onSaveClosure={data.saveInventoryClosure}
+            onSaveCategory={data.saveInventoryCategory}
+            onDeleteCategory={data.deleteInventoryCategory}
+            onSaveUnit={data.saveInventoryUnit}
+            onDeleteUnit={data.deleteInventoryUnit}
           />
         )}
 
