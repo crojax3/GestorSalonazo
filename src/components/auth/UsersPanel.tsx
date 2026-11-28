@@ -106,6 +106,8 @@ export function UsersPanel({ open, onClose, currentUserId }: Props) {
 
   const statusVariant = (s: AppUser['status']) => (s === 'activo' ? 'green' : s === 'pendiente' ? 'amber' : 'red');
 
+  if (!open) return null;
+
   return (
     <Modal title="Usuarios y solicitudes" onClose={onClose}>
       <div className="space-y-4">
