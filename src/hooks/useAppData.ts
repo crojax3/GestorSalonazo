@@ -240,16 +240,51 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
     await refresh();
   };
 
+  // Recalcula stock y valor acumulado de un producto desde su historial cronológico de movimientos
+  const recomputeItemStock = async (itemId: string) => {
+    const { data: movs, error: qErr } = await supabase
+      .from('inventory_movements')
+      .select('kind, quantity, unit_cost_usd')
+      .eq('item_id', itemId)
+      .order('movement_date', { ascending: true })
+      .order('created_at', { ascending: true });
+    if (qErr) throw qErr;
+    let stock = 0;
+    let value = 0;
+    for (const mv of movs ?? []) {
+      if (mv.kind === 'entrada') {
+        stock += mv.quantity;
+        value += mv.quantity * mv.unit_cost_usd;
+      } else {
+        let cost = 0;
+        if (stock > 0) {
+          cost = mv.unit_cost_usd > 0
+            ? Math.min(mv.quantity * mv.unit_cost_usd, value)
+            : Math.min(mv.quantity * (value / stock), value);
+        }
+        stock = Math.max(0, stock - mv.quantity);
+        value = Math.max(0, value - cost);
+        if (stock === 0) value = 0;
+      }
+    }
+    const { error: uErr } = await supabase.from('inventory_items').update({ stock, stock_value: value }).eq('id', itemId);
+    if (uErr) throw uErr;
+  };
+
   const addInventoryMovements: AppData['addInventoryMovements'] = async (values) => {
     const withAudit = values.map((v) => ({ ...v, created_by: auditNameRef.current ?? null }));
     const { error: err } = await supabase.from('inventory_movements').insert(withAudit);
     if (err) throw err;
+    const ids = [...new Set(values.map((v) => v.item_id))];
+    for (const id of ids) await recomputeItemStock(id);
     await refresh();
   };
 
   const deleteInventoryMovement: AppData['deleteInventoryMovement'] = async (id) => {
+    const { data: row } = await supabase.from('inventory_movements').select('item_id').eq('id', id).maybeSingle();
     const { error: err } = await supabase.from('inventory_movements').delete().eq('id', id);
     if (err) throw err;
+    if (row?.item_id) await recomputeItemStock(row.item_id);
     await refresh();
   };
 

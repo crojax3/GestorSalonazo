@@ -209,9 +209,18 @@ function MovementForm({ items, onClose, onSubmit }: { items: InventoryItem[]; on
   const [date, setDate] = useState(toISODate(new Date()));
   const [kind, setKind] = useState<'entrada' | 'salida'>('entrada');
   const [quantity, setQuantity] = useState('');
-  const [unitCost, setUnitCost] = useState('');
+  const [unitCost, setUnitCost] = useState(items[0] ? String(items[0].price_usd) : '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  function handleItemChange(id: string) {
+    setItemId(id);
+    const item = items.find((i) => i.id === id);
+    if (item) setUnitCost(String(item.price_usd));
+  }
+
+  const selectedItem = items.find((i) => i.id === itemId);
+  const movementTotal = toNumber(quantity) * toNumber(unitCost);
 
   async function handleSubmit() {
     const qty = toNumber(quantity);
@@ -235,12 +244,15 @@ function MovementForm({ items, onClose, onSubmit }: { items: InventoryItem[]; on
       <div className="space-y-4">
         <div>
           <label className="block text-xs font-medium text-slate-500 mb-1">Producto *</label>
-          <select value={itemId} onChange={(e) => setItemId(e.target.value)} className={inputCls}>
+          <select value={itemId} onChange={(e) => handleItemChange(e.target.value)} className={inputCls}>
             <option value="">—</option>
             {items.map((i) => (
               <option key={i.id} value={i.id}>{i.name}{i.presentation ? ` (${i.presentation})` : ''}</option>
             ))}
           </select>
+          {selectedItem && (
+            <p className="text-xs text-slate-400 mt-1">Stock actual: {selectedItem.stock} · Valor acumulado: {formatUsd(selectedItem.stock_value)}</p>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -269,10 +281,16 @@ function MovementForm({ items, onClose, onSubmit }: { items: InventoryItem[]; on
             <input type="number" step="0.01" min="0" placeholder="Ej. 5" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputCls} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Costo unitario (USD)</label>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Precio del movimiento (USD) *</label>
             <input type="number" step="0.0001" min="0" placeholder="Ej. 6.00" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} className={inputCls} />
+            <p className="text-xs text-slate-400 mt-1">Precio de referencia: {formatUsd(selectedItem?.price_usd ?? 0)} · Monto total: {formatUsd(movementTotal)}</p>
           </div>
         </div>
+        {kind === 'salida' && (
+          <p className="text-xs text-slate-400 bg-slate-50 rounded-xl px-3 py-2">
+            Si dejas el precio en 0, la salida se calcula con el costo proporcional del valor acumulado del producto.
+          </p>
+        )}
         {error && <p className="text-sm text-rose-600 bg-rose-50 rounded-lg px-3 py-2">{error}</p>}
         <div className="flex gap-3 pt-1">
           <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-slate-300 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
@@ -410,9 +428,36 @@ export function InventarioView({ items, movements, closures, categories, units, 
 
   const data = useMemo(() => {
     const movsInRange = movements.filter((m) => m.movement_date >= since && m.movement_date <= until);
-    const entradas = movsInRange.filter((m) => m.kind === 'entrada').reduce((a, m) => a + m.quantity * (m.unit_cost_usd > 0 ? m.unit_cost_usd : 0), 0);
-    const salidas = movsInRange.filter((m) => m.kind === 'salida').reduce((a, m) => a + m.quantity * (m.unit_cost_usd > 0 ? m.unit_cost_usd : 0), 0);
-    const totalValue = items.reduce((a, i) => a + i.price_usd * i.stock, 0);
+    // Reproduce el historial cronológico completo hasta "Hasta" para replicar
+    // exactamente el costo de salidas y valor acumulado que se guarda en la nube
+    const chron = movements
+      .filter((m) => m.movement_date <= until)
+      .slice()
+      .sort((a, b) => (a.movement_date < b.movement_date ? -1 : a.movement_date > b.movement_date ? 1 : a.created_at < b.created_at ? -1 : 1));
+    const state = new Map<string, { stock: number; value: number }>();
+    let entradas = 0;
+    let salidas = 0;
+    for (const m of chron) {
+      const st = state.get(m.item_id) ?? { stock: 0, value: 0 };
+      if (m.kind === 'entrada') {
+        st.stock += m.quantity;
+        st.value += m.quantity * m.unit_cost_usd;
+        if (m.movement_date >= since) entradas += m.quantity * m.unit_cost_usd;
+      } else {
+        let cost = 0;
+        if (st.stock > 0) {
+          cost = m.unit_cost_usd > 0
+            ? Math.min(m.quantity * m.unit_cost_usd, st.value)
+            : Math.min(m.quantity * (st.value / st.stock), st.value);
+        }
+        st.stock = Math.max(0, st.stock - m.quantity);
+        st.value = Math.max(0, st.value - cost);
+        if (st.stock === 0) st.value = 0;
+        if (m.movement_date >= since) salidas += cost;
+      }
+      state.set(m.item_id, st);
+    }
+    const totalValue = items.reduce((a, i) => a + i.stock_value, 0);
     return {
       movsInRange,
       entradas,
@@ -477,7 +522,7 @@ export function InventarioView({ items, movements, closures, categories, units, 
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Valor inicial del inventario ($)" value={formatUsd(openingValue)} sub={priorClosure ? `Cierre de ${priorClosure.period_month}` : 'Configurable manualmente'} icon={<DollarSign size={18} />} accent="blue" />
-        <StatCard title="Valor total del inventario (USD)" value={formatUsd(data.totalValue)} sub={`${items.length} productos en stock`} icon={<Boxes size={18} />} accent="emerald" />
+        <StatCard title="Valor total del inventario (USD)" value={formatUsd(openingValue + data.totalValue)} sub={`${items.length} productos · Stock acumulado: ${formatUsd(data.totalValue)}`} icon={<Boxes size={18} />} accent="emerald" />
         <StatCard title="Entradas del período" value={formatUsd(data.entradas)} sub="Valor incorporado al stock" icon={<ArrowDownToLine size={18} />} accent="blue" />
         <StatCard title="Salidas / consumo del período" value={formatUsd(data.salidas)} sub={`Variación neta: ${data.net >= 0 ? '+' : ''}${formatUsd(data.net).replace('$-', '-$')}`} icon={<ArrowUpFromLine size={18} />} accent="rose" />
       </div>
@@ -530,7 +575,7 @@ export function InventarioView({ items, movements, closures, categories, units, 
                       return (
                         <tr key={m.id} className="border-b border-slate-50 hover:bg-slate-50/60 transition-colors">
                           <td className="px-5 py-2.5">
-                            <p className="font-medium text-slate-800">{item?.name ?? 'Producto eliminado'}</p>
+                            <p className="font-medium text-slate-800">{item?.name ?? 'Producto eliminado'}{item?.presentation ? ` (${item.presentation})` : ''}</p>
                             {m.unit_cost_usd > 0 && <p className="text-xs text-slate-400">{m.quantity} × {formatUsd(m.unit_cost_usd)} = {formatUsd(m.quantity * m.unit_cost_usd)}</p>}
                           </td>
                           <td className="px-3 py-2.5 text-slate-600">{m.movement_date}</td>
@@ -579,6 +624,7 @@ export function InventarioView({ items, movements, closures, categories, units, 
                       <th className="px-3 py-2 font-medium">Unidad</th>
                       <th className="px-3 py-2 font-medium text-right">Precio USD</th>
                       <th className="px-3 py-2 font-medium text-right">Stock</th>
+                      <th className="px-3 py-2 font-medium text-right">Valor acumulado</th>
                       <th className="px-3 py-2 font-medium text-right">Mínimo</th>
                       <th className="px-3 py-2 font-medium">Estado</th>
                       <th className="px-5 py-2" />
@@ -598,6 +644,7 @@ export function InventarioView({ items, movements, closures, categories, units, 
                           <td className="px-3 py-2.5 text-slate-600">{i.unit_id ? unitName(i.unit_id) : '—'}</td>
                           <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{formatUsd(i.price_usd)}</td>
                           <td className="px-3 py-2.5 text-right tabular-nums font-medium text-slate-800">{i.stock}</td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{formatUsd(i.stock_value)}</td>
                           <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{i.min_stock}</td>
                           <td className="px-3 py-2.5">{low ? <Badge variant="red">Bajo mínimo</Badge> : <Badge variant="green">OK</Badge>}</td>
                           <td className="px-5 py-2.5">

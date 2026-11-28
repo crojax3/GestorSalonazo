@@ -82,6 +82,7 @@ export interface InventoryItem {
   unit_id: string | null;
   price_usd: number;
   stock: number;
+  stock_value: number;
   min_stock: number;
   notes: string | null;
   created_by: string | null;
