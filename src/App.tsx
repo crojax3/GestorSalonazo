@@ -397,11 +397,11 @@ export default function App() {
         </div>
       )}
 
-      {/*<UsersPanel
+      <UsersPanel
         open={showUsers}
         onClose={() => setShowUsers(false)}
         currentUserId={user.id}
-      />*/}
+      />
     </div>
   );
 }
