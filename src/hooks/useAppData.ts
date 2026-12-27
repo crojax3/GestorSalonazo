@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase, STATEMENT_CLASSIFICATIONS, type PaymentMethod, type Sale, type CashBack, type Tip, type Delivery, type InventoryItem, type InventoryMovement, type InventoryClosure, type InventoryCategory, type InventoryUnit, type Expense, type ExpenseCategory, type ExpenseSubcategory, type Supplier, type OpeningBalance, type BankMovement, type BankAccount, type AccountColumnMapping, type BankTransfer, type BankStatementRow } from '@/lib/supabase';
+import { supabase, STATEMENT_CLASSIFICATIONS, type PaymentMethod, type Sale, type CashBack, type Tip, type Delivery, type InventoryItem, type InventoryMovement, type InventoryClosure, type InventoryCategory, type InventoryUnit, type Expense, type ExpenseCategory, type ExpenseSubcategory, type Supplier, type OpeningBalance, type BankMovement, type BankAccount, type AccountColumnMapping, type BankTransfer, type BankStatementRow, type Recipe, type RecipeItem } from '@/lib/supabase';
 
 export interface AppData {
   methods: PaymentMethod[];
@@ -63,6 +63,21 @@ export interface AppData {
   confirmMatch: (rowId: string, matchedType: 'venta' | 'gasto', matchedId: string) => Promise<void>;
   classifyRow: (rowId: string, classification: string, rate: number) => Promise<void>;
   deleteStatementRow: (rowId: string) => Promise<void>;
+  saveRecipe: (r: {
+    id?: string;
+    name: string;
+    category: string;
+    yield_portions: number;
+    labor_pct: number;
+    profit_pct: number;
+    tax_pct: number;
+    waste_pct: number;
+    final_suggested_price: number;
+    manual_sale_price: number | null;
+    notes: string | null;
+    items: { product_id: string; quantity: number; unit: string; calculated_cost: number }[];
+  }) => Promise<void>;
+  deleteRecipe: (id: string) => Promise<void>;
 }
 
 export function useAppData(options?: { auditName?: string | null }): AppData {
@@ -89,12 +104,14 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
   const [statementRows, setStatementRows] = useState<BankStatementRow[]>([]);
   const [inventoryCategories, setInventoryCategories] = useState<InventoryCategory[]>([]);
   const [inventoryUnits, setInventoryUnits] = useState<InventoryUnit[]>([]);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipeItems, setRecipeItems] = useState<RecipeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [m, s, c, t, dl, inv, invm, invc, ex, ec, es, sup, ob, bm, ba, acm, bt, bsr, invc2, invu] = await Promise.all([
+      const [m, s, c, t, dl, inv, invm, invc, ex, ec, es, sup, ob, bm, ba, acm, bt, bsr, invc2, invu, rc, rci] = await Promise.all([
 	supabase.from('payment_methods').select('*').order('sort_order'),
 	supabase.from('sales').select('*').order('sale_date', { ascending: false }).order('created_at', { ascending: false }),
 	supabase.from('cash_backs').select('*').order('entry_date', { ascending: false }).order('created_at', { ascending: false }),
@@ -115,6 +132,8 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
         supabase.from('bank_statement_rows').select('*').order('movement_date', { ascending: false }),
         supabase.from('inventory_categories').select('*').order('sort_order'),
         supabase.from('inventory_units').select('*').order('sort_order'),
+        supabase.from('recipes').select('*').order('created_at', { ascending: false }),
+        supabase.from('recipe_items').select('*'),
       ]);
       if (m.error) throw m.error;
       if (s.error) throw s.error;
@@ -136,6 +155,8 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
       if (bsr.error) throw bsr.error;
       if (invc2.error) throw invc2.error;
       if (invu.error) throw invu.error;
+      if (rc.error) throw rc.error;
+      if (rci.error) throw rci.error;
       setMethods(m.data ?? []);
       setSales(s.data ?? []);
       setCashBacks(c.data ?? []);
@@ -156,6 +177,8 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
       setStatementRows(bsr.data ?? []);
       setInventoryCategories(invc2.data ?? []);
       setInventoryUnits(invu.data ?? []);
+      setRecipes(rc.data ?? []);
+      setRecipeItems(rci.data ?? []);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error al cargar los datos');
@@ -290,6 +313,36 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
 
   const saveInventoryClosure: AppData['saveInventoryClosure'] = async (c) => {
     const { error: err } = await supabase.from('inventory_closures').upsert(c);
+    if (err) throw err;
+    await refresh();
+  };
+
+  const saveRecipe: AppData['saveRecipe'] = async (r) => {
+    const { items, id, ...header } = r;
+    let recipeId = id;
+    if (id) {
+      const { error: err } = await supabase.from('recipes').update({ ...header, updated_at: new Date().toISOString() }).eq('id', id);
+      if (err) throw err;
+      const { error: delErr } = await supabase.from('recipe_items').delete().eq('recipe_id', id);
+      if (delErr) throw delErr;
+    } else {
+      const { data: inserted, error: err } = await supabase
+        .from('recipes')
+        .insert({ ...header, created_by: auditNameRef.current ?? null })
+        .select('id')
+        .single();
+      if (err || !inserted) throw err ?? new Error('No se pudo crear la receta');
+      recipeId = inserted.id;
+    }
+    if (items.length > 0 && recipeId) {
+      const { error: err } = await supabase.from('recipe_items').insert(items.map((it) => ({ ...it, recipe_id: recipeId })));
+      if (err) throw err;
+    }
+    await refresh();
+  };
+
+  const deleteRecipe: AppData['deleteRecipe'] = async (id) => {
+    const { error: err } = await supabase.from('recipes').delete().eq('id', id);
     if (err) throw err;
     await refresh();
   };
@@ -555,11 +608,12 @@ export function useAppData(options?: { auditName?: string | null }): AppData {
   };
 
   return {
-    methods, sales, cashBacks, tips, deliveries, inventoryItems, inventoryMovements, inventoryClosures, inventoryCategories, inventoryUnits, expenses, expenseCategories, expenseSubcategories, suppliers, openingBalances, bankMovements, bankAccounts, columnMappings, transfers, statementRows, loading, error, refresh,
+    methods, sales, cashBacks, tips, deliveries, inventoryItems, inventoryMovements, inventoryClosures, inventoryCategories, inventoryUnits, recipes, recipeItems, expenses, expenseCategories, expenseSubcategories, suppliers, openingBalances, bankMovements, bankAccounts, columnMappings, transfers, statementRows, loading, error, refresh,
     addSales, updateSale, deleteSale,
     addCashBack, deleteCashBack, addTip, deleteTip, addDelivery, deleteDelivery,
     saveInventoryItem, deleteInventoryItem, addInventoryMovements, deleteInventoryMovement, saveInventoryClosure,
     saveInventoryCategory, deleteInventoryCategory, saveInventoryUnit, deleteInventoryUnit,
+    saveRecipe, deleteRecipe,
     saveMethod, toggleMethod, deleteMethod,
     addExpenses, deleteExpense, saveCategory, deleteCategory, saveSubcategory, deleteSubcategory,
     saveSupplier, deleteSupplier, saveOpeningBalance, addBankMovements, deleteBankMovement,

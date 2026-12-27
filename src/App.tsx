@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ClipboardList, CalendarDays, CreditCard, RefreshCw, AlertCircle, Receipt, ChartPie, Truck, Landmark, Droplets, Boxes, Bell, LogOut, UserCog, Loader2 } from 'lucide-react';
+import { ClipboardList, CalendarDays, CreditCard, RefreshCw, AlertCircle, Receipt, ChartPie, Truck, Landmark, Droplets, Boxes, Bell, LogOut, UserCog, Loader2, UtensilsCrossed } from 'lucide-react';
 import { useAppData } from '@/hooks/useAppData';
 import { endOfMonth, toISODate } from '@/lib/format';
 import { RegistroView } from '@/components/registro/RegistroView';
@@ -10,6 +10,7 @@ import { MetodosView } from '@/components/metodos/MetodosView';
 import { GastosView } from '@/components/gastos/GastosView';
 import { ResumenView } from '@/components/resumen/ResumenView';
 import { SuppliersView } from '@/components/proveedores/SuppliersView';
+import { RecipeCostingView } from '@/components/recetas/RecipeCostingView';
 import { BancosView } from '@/components/bancos/BancosView';
 import { LoginView } from '@/components/auth/LoginView';
 import { UsersPanel } from '@/components/auth/UsersPanel';
@@ -19,10 +20,10 @@ import { seedDemoData } from '@/lib/seedData';
 import { supabase, type AppUser, type AppRole, type Sale } from '@/lib/supabase';
 import { loadSessionUser, logout, roleLabel, fetchAllUsers } from '@/lib/auth';
 
-type View = 'registro' | 'liquidez' | 'inventario' | 'gastos' | 'cierres' | 'resumen' | 'bancos' | 'proveedores' | 'metodos';
+type View = 'registro' | 'liquidez' | 'inventario' | 'gastos' | 'cierres' | 'resumen' | 'bancos' | 'proveedores' | 'metodos' | 'recetas';
 
 const ROLE_ALLOWED_VIEWS: Record<Exclude<AppRole, null>, View[]> = {
-  admin: ['registro', 'liquidez', 'inventario', 'gastos', 'cierres', 'resumen', 'bancos', 'proveedores', 'metodos'],
+  admin: ['registro', 'liquidez', 'inventario', 'recetas', 'gastos', 'cierres', 'resumen', 'bancos', 'proveedores', 'metodos'],
   gastos: ['gastos'],
   inventario: ['inventario'],
 };
@@ -31,6 +32,7 @@ const NAV: { id: View; label: string; icon: typeof ClipboardList }[] = [
   { id: 'registro', label: 'Ventas', icon: ClipboardList },
   { id: 'liquidez', label: 'Liquidez / Terceros', icon: Droplets },
   { id: 'inventario', label: 'Inventario', icon: Boxes },
+  { id: 'recetas', label: 'Costos de Platos', icon: UtensilsCrossed },
   { id: 'gastos', label: 'Gastos', icon: Receipt },
   { id: 'cierres', label: 'Cierres', icon: CalendarDays },
   { id: 'resumen', label: 'Resumen General', icon: ChartPie },
@@ -306,6 +308,18 @@ export default function App() {
             onDeleteCategory={data.deleteInventoryCategory}
             onSaveUnit={data.saveInventoryUnit}
             onDeleteUnit={data.deleteInventoryUnit}
+          />
+        )}
+
+        {view === 'recetas' && isAdmin && (
+          <RecipeCostingView
+            items={data.inventoryItems}
+            movements={data.inventoryMovements}
+            units={data.inventoryUnits}
+            recipes={data.recipes}
+            recipeItems={data.recipeItems}
+            onSaveRecipe={data.saveRecipe}
+            onDeleteRecipe={data.deleteRecipe}
           />
         )}
 

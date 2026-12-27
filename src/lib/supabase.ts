@@ -248,3 +248,29 @@ export const STATEMENT_CLASSIFICATIONS: { id: string; label: string; kind: BankM
   { id: 'adelanto_socios', label: 'Adelanto a Socios', kind: 'adelanto_socios' },
   { id: 'temporal', label: 'Movimiento Temporal (Vuelto/Propina)', kind: 'temporal' },
 ];
+
+export interface Recipe {
+  id: string;
+  name: string;
+  category: string;
+  yield_portions: number;
+  labor_pct: number;
+  profit_pct: number;
+  tax_pct: number;
+  waste_pct: number;
+  final_suggested_price: number;
+  manual_sale_price: number | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecipeItem {
+  id: string;
+  recipe_id: string;
+  product_id: string | null;
+  quantity: number;
+  unit: string;
+  calculated_cost: number;
+}
