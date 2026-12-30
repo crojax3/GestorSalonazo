@@ -31,9 +31,7 @@ export function DeliveryForm({ methods, sales, onClose, onSubmit }: Props) {
   const [beneficiary, setBeneficiary] = useState('');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState<'VES' | 'USD'>('USD');
   const [entryMethodId, setEntryMethodId] = useState('');
-  const [exitMode, setExitMode] = useState<'pendiente' | 'pagado'>('pagado');
   const [exitMethodId, setExitMethodId] = useState('');
   const [rate, setRate] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -56,10 +54,11 @@ export function DeliveryForm({ methods, sales, onClose, onSubmit }: Props) {
       setError('Selecciona la vía / cuenta de entrada del cobro.');
       return;
     }
-    if (exitMode === 'pagado' && !exitMethodId) {
-      setError('Selecciona la vía / cuenta de salida o marca como pendiente.');
+    if (!exitMethodId) {
+      setError('Selecciona la vía / cuenta de salida (pago al repartidor).');
       return;
     }
+    const entryMethod = activeMethods.find((m) => m.id === entryMethodId);
     setSaving(true);
     setError(null);
     try {
@@ -69,11 +68,11 @@ export function DeliveryForm({ methods, sales, onClose, onSubmit }: Props) {
         beneficiary: beneficiary.trim() || 'Repartidor',
         description: description.trim() || null,
         entry_method_id: entryMethodId,
-        exit_method_id: exitMode === 'pagado' ? exitMethodId : null,
-        exit_pending: exitMode === 'pendiente',
+        exit_method_id: exitMethodId,
+        exit_pending: false,
         amount: nAmount,
-        currency,
-        bcv_rate: rate ? toNumber(rate) : null,
+        currency: entryMethod?.currency ?? 'USD',
+        bcv_rate: entryMethod?.currency === 'VES' && rate ? toNumber(rate) : null,
       });
       onClose();
     } catch {
@@ -115,19 +114,8 @@ export function DeliveryForm({ methods, sales, onClose, onSubmit }: Props) {
             <input type="number" step="0.01" min="0" placeholder="Ej. 3.00" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Moneda</label>
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
-              {(['USD', 'VES'] as const).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCurrency(c)}
-                  className={`rounded-lg py-1.5 text-sm font-medium transition ${currency === c ? 'bg-white shadow text-slate-800' : 'text-slate-500'}`}
-                >
-                  {c === 'VES' ? 'Bs' : 'USD'}
-                </button>
-              ))}
-            </div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Tasa BCV (Bs/USD)</label>
+            <input type="number" step="0.0001" min="0" placeholder="Ej. 38.50" value={rate} onChange={(e) => setRate(e.target.value)} className={inputCls} />
           </div>
         </div>
 
@@ -149,35 +137,17 @@ export function DeliveryForm({ methods, sales, onClose, onSubmit }: Props) {
               <option key={m.id} value={m.id}>{m.name} ({m.currency === 'VES' ? 'Bs' : 'USD'})</option>
             ))}
           </select>
+          <p className="text-xs text-slate-400 mt-1">La moneda del monto se toma de este método.</p>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">Pago al repartidor</label>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 mb-2">
-            {(['pagado', 'pendiente'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setExitMode(m)}
-                className={`rounded-lg py-1.5 text-sm font-medium transition ${exitMode === m ? 'bg-white shadow text-slate-800' : 'text-slate-500 hover:text-slate-700'}`}
-              >
-                {m === 'pagado' ? 'Pagado' : 'Pendiente por pagar'}
-              </button>
+          <label className="block text-xs font-medium text-slate-500 mb-1">Vía / cuenta de salida (pago al repartidor)</label>
+          <select value={exitMethodId} onChange={(e) => setExitMethodId(e.target.value)} className={inputCls}>
+            <option value="">—</option>
+            {activeMethods.map((m) => (
+              <option key={m.id} value={m.id}>{m.name} ({m.currency === 'VES' ? 'Bs' : 'USD'})</option>
             ))}
-          </div>
-          {exitMode === 'pagado' && (
-            <select value={exitMethodId} onChange={(e) => setExitMethodId(e.target.value)} className={inputCls}>
-              <option value="">—</option>
-              {activeMethods.map((m) => (
-                <option key={m.id} value={m.id}>{m.name} ({m.currency === 'VES' ? 'Bs' : 'USD'})</option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">Tasa BCV (Bs/USD)</label>
-          <input type="number" step="0.0001" min="0" placeholder="Ej. 38.50" value={rate} onChange={(e) => setRate(e.target.value)} className={inputCls} />
+          </select>
         </div>
 
         {error && <p className="text-sm text-rose-600 bg-rose-50 rounded-lg px-3 py-2">{error}</p>}

@@ -298,7 +298,6 @@ export default function App() {
             categories={data.inventoryCategories}
             units={data.inventoryUnits}
             refRate={data.openingBalances.find((b) => b.period_month === toISODate(endOfMonth(new Date())).slice(0, 7))?.ref_rate ?? 0}
-            isAdmin={isAdmin}
             onSaveItem={data.saveInventoryItem}
             onDeleteItem={data.deleteInventoryItem}
             onAddMovements={data.addInventoryMovements}

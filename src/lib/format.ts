@@ -9,6 +9,19 @@ export function formatUsd(n: number): string {
   }).format(n);
 }
 
+// Evita "+USD-0,00" por ceros negativos flotantes: normaliza y deriva el signo del valor real
+export function formatSignedUsd(n: number): string {
+  const v = Math.abs(n) < 0.005 ? 0 : n;
+  const s = formatUsd(Math.abs(v));
+  return v < 0 ? `- ${s}` : `+ ${s}`;
+}
+
+export function formatSignedBs(n: number): string {
+  const v = Math.abs(n) < 0.005 ? 0 : n;
+  const s = formatBs(Math.abs(v));
+  return v < 0 ? `- ${s}` : `+ ${s}`;
+}
+
 export function formatBs(n: number): string {
   return `Bs ${new Intl.NumberFormat('es-VE', {
     minimumFractionDigits: 2,

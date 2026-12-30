@@ -9,6 +9,7 @@ import { formatUsd, formatBs, formatDate, toNumber, addDays, toISODate, todayISO
 import type { PaymentMethod, Expense, ExpenseCategory, ExpenseSubcategory, Supplier } from '@/lib/supabase';
 
 interface Props {
+  isAdmin: boolean;
   expenses: Expense[];
   methods: PaymentMethod[];
   categories: ExpenseCategory[];
@@ -23,7 +24,7 @@ interface Props {
 }
 
 export function GastosView(props: Props) {
-  const { expenses, methods, categories, subcategories, suppliers } = props;
+  const { expenses, methods, categories, subcategories, suppliers, isAdmin } = props;
   const methodById = new Map(methods.map((m) => [m.id, m]));
   const catById = new Map(categories.map((c) => [c.id, c]));
   const subById = new Map(subcategories.map((s) => [s.id, s]));
@@ -217,13 +218,15 @@ export function GastosView(props: Props) {
                           <td className="px-4 py-2.5 text-right tabular-nums text-rose-600 font-medium">{formatUsd(e.amount_usd)}</td>
                           <td className="px-4 py-2.5">
                             <div className="flex justify-end">
-                              <button
-                                onClick={() => setConfirmDelete(e.id)}
-                                className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                                title="Eliminar"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {isAdmin && (
+                                <button
+                                  onClick={() => setConfirmDelete(e.id)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                  title="Eliminar"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -341,6 +344,7 @@ export function GastosView(props: Props) {
         <CategoriesManager
           categories={categories}
           subcategories={subcategories}
+          isAdmin={isAdmin}
           onSaveCategory={props.onSaveCategory}
           onDeleteCategory={props.onDeleteCategory}
           onSaveSubcategory={props.onSaveSubcategory}
@@ -369,9 +373,10 @@ export function GastosView(props: Props) {
   );
 }
 
-function CategoriesManager({ categories, subcategories, onSaveCategory, onDeleteCategory, onSaveSubcategory, onDeleteSubcategory, onClose }: {
+function CategoriesManager({ categories, subcategories, isAdmin, onSaveCategory, onDeleteCategory, onSaveSubcategory, onDeleteSubcategory, onClose }: {
   categories: ExpenseCategory[];
   subcategories: ExpenseSubcategory[];
+  isAdmin: boolean;
   onSaveCategory: (c: { id?: string; name: string; kind: 'operativo' | 'liquidaciones' }) => Promise<void>;
   onDeleteCategory: (id: string) => Promise<void>;
   onSaveSubcategory: (s: { id?: string; category_id: string; name: string }) => Promise<void>;
@@ -418,7 +423,6 @@ function CategoriesManager({ categories, subcategories, onSaveCategory, onDelete
             <input type="text" placeholder="Nombre de la categoría" value={newCat} onChange={(e) => setNewCat(e.target.value)} className={`${inputCls} flex-1 min-w-40`} />
             <select value={newCatKind} onChange={(e) => setNewCatKind(e.target.value as 'operativo' | 'liquidaciones')} className={inputCls}>
               <option value="operativo">Gasto Operativo</option>
-              <option value="liquidaciones">Vueltos / Propinas</option>
             </select>
             <button onClick={addCategory} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 transition">
               Crear
@@ -436,13 +440,15 @@ function CategoriesManager({ categories, subcategories, onSaveCategory, onDelete
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-semibold text-slate-800">{c.name}</span>
                   <Badge variant={c.kind === 'operativo' ? 'amber' : 'blue'}>{c.kind === 'operativo' ? 'Operativo' : 'Vueltos/Propinas'}</Badge>
-                  <button
-                    onClick={() => { onDeleteCategory(c.id).catch(() => setError('No se pudo eliminar: hay gastos o subcategorías que la usan.')); }}
-                    className="ml-auto p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
-                    title="Eliminar categoría"
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => { onDeleteCategory(c.id).catch(() => setError('No se pudo eliminar: hay gastos o subcategorías que la usan.')); }}
+                      className="ml-auto p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                      title="Eliminar categoría"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
                 </div>
                 <ul className="mt-2 space-y-1">
                   {subs.map((s) => (
@@ -469,16 +475,20 @@ function CategoriesManager({ categories, subcategories, onSaveCategory, onDelete
                       ) : (
                         <>
                           <span className="text-slate-600">{s.name}</span>
-                          <button onClick={() => setEditingSub({ id: s.id, name: s.name })} className="p-1 rounded-lg text-slate-400 hover:bg-sky-50 hover:text-sky-600" title="Renombrar">
-                            <Pencil size={13} />
-                          </button>
-                          <button
-                            onClick={() => { onDeleteSubcategory(s.id).catch(() => setError('No se pudo eliminar: hay gastos con esta subcategoría.')); }}
-                            className="p-1 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                            title="Eliminar subcategoría"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          {isAdmin && (
+                            <>
+                              <button onClick={() => setEditingSub({ id: s.id, name: s.name })} className="p-1 rounded-lg text-slate-400 hover:bg-sky-50 hover:text-sky-600" title="Renombrar">
+                                <Pencil size={13} />
+                              </button>
+                              <button
+                                onClick={() => { onDeleteSubcategory(s.id).catch(() => setError('No se pudo eliminar: hay gastos con esta subcategoría.')); }}
+                                className="p-1 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                title="Eliminar subcategoría"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </>
+                          )}
                         </>
                       )}
                     </li>

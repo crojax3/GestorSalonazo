@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/StatCard';
 import { Badge } from '@/components/Badge';
 import { BankMovementsPanel, type MovementFormValues } from '@/components/resumen/BankMovementsPanel';
-import { formatUsd, formatBs, toNumber, toISODate, startOfMonth, endOfMonth } from '@/lib/format';
+import { formatUsd, formatBs, formatSignedUsd, formatSignedBs, toNumber, toISODate, startOfMonth, endOfMonth } from '@/lib/format';
 import { summarizeLiquidity } from '@/lib/liquidity';
 import type { Sale, Expense, ExpenseCategory, ExpenseSubcategory, BankMovement, OpeningBalance, BankAccount, BankStatementRow, PaymentMethod, CashBack, Tip, Delivery } from '@/lib/supabase';
 
@@ -199,7 +199,7 @@ export function ResumenView(props: Props) {
             <div className={`flex items-center justify-between rounded-xl px-4 py-3 ${Math.abs(data.salesDiff) < 0.01 ? 'bg-emerald-50 border border-emerald-100' : 'bg-amber-50 border border-amber-200'}`}>
               <span className="text-sm font-medium text-slate-700">Diferencia</span>
               <span className={`font-bold tabular-nums ${Math.abs(data.salesDiff) < 0.01 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                {data.salesDiff >= 0 ? '+' : ''}{formatUsd(data.salesDiff).replace('$-', '-$')}
+                {formatSignedUsd(data.salesDiff)}
               </span>
             </div>
           </CardContent>
@@ -235,7 +235,7 @@ export function ResumenView(props: Props) {
             <div className={`flex items-center justify-between rounded-xl px-4 py-3 ${Math.abs(data.expensesDiff) < 0.01 ? 'bg-emerald-50 border border-emerald-100' : 'bg-amber-50 border border-amber-200'}`}>
               <span className="text-sm font-medium text-slate-700">Diferencia</span>
               <span className={`font-bold tabular-nums ${Math.abs(data.expensesDiff) < 0.01 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                {data.expensesDiff >= 0 ? '+' : ''}{formatUsd(data.expensesDiff).replace('$-', '-$')}
+                {formatSignedUsd(data.expensesDiff)}
               </span>
             </div>
           </CardContent>
@@ -264,7 +264,7 @@ export function ResumenView(props: Props) {
               <div key={label} className="flex items-center justify-between px-3 py-2">
                 <span className="text-slate-500">{label}</span>
                 <span className={`font-medium tabular-nums ${v >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {v >= 0 ? '+' : ''}{formatUsd(v).replace('$-', '-$')}
+                  {formatSignedUsd(v)}
                 </span>
               </div>
             ))}
@@ -272,7 +272,7 @@ export function ResumenView(props: Props) {
           <div className={`flex items-center justify-between rounded-xl px-4 py-3 ${data.liq.net >= 0 ? 'bg-emerald-50 border border-emerald-100' : 'bg-amber-50 border border-amber-200'}`}>
             <span className="text-sm font-medium text-slate-700">Neto de liquidez del período</span>
             <span className={`font-bold tabular-nums ${data.liq.net >= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
-              {data.liq.net >= 0 ? '+' : ''}{formatUsd(data.liq.net).replace('$-', '-$')}
+              {formatSignedUsd(data.liq.net)}
             </span>
           </div>
           {data.liq.byMethod.size > 0 && (
@@ -284,7 +284,7 @@ export function ResumenView(props: Props) {
                   const net = m?.currency === 'VES' ? v.ves : v.usd;
                   return (
                     <span key={id} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${net >= 0 ? 'bg-emerald-50 border-emerald-100 text-emerald-700' : 'bg-rose-50 border-rose-100 text-rose-700'}`}>
-                      {m?.name ?? '—'}: {net >= 0 ? '+' : ''}{m?.currency === 'VES' ? formatBs(net) : formatUsd(net)}
+                      {m?.name ?? '—'}: {m?.currency === 'VES' ? formatSignedBs(net) : formatSignedUsd(net)}
                     </span>
                   );
                 })}
@@ -333,7 +333,7 @@ export function ResumenView(props: Props) {
                 <p className="text-xs font-medium text-slate-600">Diferencia (descuadre)</p>
               </div>
               <p className={`text-xl font-bold tabular-nums mt-0.5 ${Math.abs(data.balanceDiff) < 0.01 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                {data.balanceDiff >= 0 ? '+' : ''}{formatUsd(data.balanceDiff).replace('$-', '-$')}
+                {formatSignedUsd(data.balanceDiff)}
               </p>
               <p className="text-xs text-slate-400 mt-1">
                 {Math.abs(data.balanceDiff) < 0.01 ? 'Todo cuadra. No hay descuadre.' : 'Revisa movimientos faltantes o montos distintos.'}

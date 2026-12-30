@@ -38,7 +38,7 @@ export interface AppData {
   deleteDelivery: (id: string) => Promise<void>;
   saveInventoryItem: (i: { id?: string; name: string; presentation: string | null; category_id: string | null; unit_id: string | null; price_usd: number; stock: number; min_stock: number; notes: string | null; created_by?: string | null }) => Promise<void>;
   deleteInventoryItem: (id: string) => Promise<void>;
-  addInventoryMovements: (values: (Omit<InventoryMovement, 'id' | 'notes' | 'created_by'> & { notes?: string | null })[]) => Promise<void>;
+  addInventoryMovements: (values: (Omit<InventoryMovement, 'id' | 'notes' | 'created_by' | 'created_at'> & { notes?: string | null })[]) => Promise<void>;
   deleteInventoryMovement: (id: string) => Promise<void>;
   saveInventoryClosure: (c: { period_month: string; opening_value_usd: number; closing_value_usd: number }) => Promise<void>;
   saveInventoryCategory: (c: { id?: string; name: string }) => Promise<void>;

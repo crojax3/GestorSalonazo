@@ -314,13 +314,12 @@ function CatalogCard({ title, icon, entries, onSave, onDelete, usedIds, emptyLab
   usedIds: Set<string>;
   emptyLabel: string;
 }) {
-  const [editing, setEditing] = useState<{ id?: string; name: string } | null>(null);
-  const [name, setName] = useState('');
+  const [editing, setEditing] = useState<{ id?: string; name: string } | null>(null);  const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   function startNew() {
-    setEditing({});
+    setEditing({ name: '' });
     setName('');
     setError(null);
   }

@@ -34,9 +34,11 @@ export function summarizeLiquidity(
   const legs: Leg[] = [];
 
   for (const c of cashBacks) {
+    if (c.affects_balance === false) continue;
     legs.push({ methodId: c.exit_method_id, amount: c.amount, currency: c.currency, rate: c.bcv_rate, sign: -1 });
   }
   for (const t of tips) {
+    if (t.affects_balance === false) continue;
     legs.push({ methodId: t.entry_method_id, amount: t.amount, currency: t.currency, rate: t.bcv_rate, sign: 1 });
     if (t.exit_method_id) {
       legs.push({ methodId: t.exit_method_id, amount: t.amount, currency: t.currency, rate: t.bcv_rate, sign: -1 });
