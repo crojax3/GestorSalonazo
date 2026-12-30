@@ -10,6 +10,10 @@ export interface AppData {
   inventoryItems: InventoryItem[];
   inventoryMovements: InventoryMovement[];
   inventoryClosures: InventoryClosure[];
+  inventoryCategories: InventoryCategory[];
+  inventoryUnits: InventoryUnit[];
+  recipes: Recipe[];
+  recipeItems: RecipeItem[];
   expenses: Expense[];
   expenseCategories: ExpenseCategory[];
   expenseSubcategories: ExpenseSubcategory[];

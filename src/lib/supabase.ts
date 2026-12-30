@@ -39,6 +39,7 @@ export interface CashBack {
   entry_method_id: string | null;
   exit_method_id: string | null;
   bcv_rate: number | null;
+  affects_balance: boolean;
   notes: string | null;
 }
 
@@ -54,6 +55,7 @@ export interface Tip {
   entry_method_id: string | null;
   exit_method_id: string | null;
   bcv_rate: number | null;
+  affects_balance: boolean;
   notes: string | null;
 }
 
@@ -109,6 +111,7 @@ export interface InventoryMovement {
   unit_cost_usd: number;
   notes: string | null;
   created_by: string | null;
+  created_at: string;
 }
 
 export interface InventoryClosure {

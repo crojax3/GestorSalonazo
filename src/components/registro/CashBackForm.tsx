@@ -14,6 +14,7 @@ export interface CashBackFormValues {
   entry_method_id: string | null;
   exit_method_id: string | null;
   bcv_rate: number | null;
+  affects_balance: boolean;
 }
 
 interface Props {

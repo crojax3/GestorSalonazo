@@ -224,9 +224,6 @@ export function RecipeCostingView({ items, movements, units, recipes, recipeItem
       <Card>
         <CardHeader title={editingId ? 'Editar plato' : 'Nueva ficha técnica de plato'} icon={<UtensilsCrossed size={17} />} />
         <CardContent className="space-y-4">
-        <div className="space-y-4">
-          {/* Bloqueo progresivo: cabecera obligatoria primero */}
-          {(() => { return null; })()}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">Nombre del plato *</label>
