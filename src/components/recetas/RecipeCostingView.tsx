@@ -94,6 +94,9 @@ export function RecipeCostingView({ items, movements, units, recipes, recipeItem
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
 
+  const headerReady = name.trim().length > 0 && category.trim().length > 0 && (toNumber(yieldPortions) || 0) >= 1;
+  const lockCls = ' opacity-50 pointer-events-none select-none';
+
   const unitById = useMemo(() => {
     const map: Record<string, string> = {};
     for (const u of units) map[u.id] = u.name;
@@ -221,6 +224,9 @@ export function RecipeCostingView({ items, movements, units, recipes, recipeItem
       <Card>
         <CardHeader title={editingId ? 'Editar plato' : 'Nueva ficha técnica de plato'} icon={<UtensilsCrossed size={17} />} />
         <CardContent className="space-y-4">
+        <div className="space-y-4">
+          {/* Bloqueo progresivo: cabecera obligatoria primero */}
+          {(() => { return null; })()}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1">Nombre del plato *</label>
@@ -243,7 +249,12 @@ export function RecipeCostingView({ items, movements, units, recipes, recipeItem
             </div>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          {!headerReady && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Completa Nombre, Categoría y Rendimiento/Porciones para habilitar los ingredientes y el cálculo del precio.
+            </p>
+          )}
+          <div className={`grid gap-5 lg:grid-cols-2${headerReady ? '' : lockCls}`}>
             {/* Columna izquierda: ingredientes */}
             <div className="rounded-2xl border border-slate-200 overflow-hidden">
               <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-100">

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarRange, Trash2, Pencil, Check, X, Search, Calculator } from 'lucide-react';
+import { CalendarRange, Trash2, Pencil, Check, X, Search } from 'lucide-react';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/Card';
 import { StatCard } from '@/components/StatCard';
 import { Badge } from '@/components/Badge';
@@ -35,7 +35,6 @@ export function CierresView({ sales, cashBacks, tips, expenses, methods, onDelet
   const [quick, setQuick] = useState<QuickFilter>('10dias');
   const [since, setSince] = useState(() => toISODate(addDays(new Date(), -9)));
   const [until, setUntil] = useState(todayISO());
-  const [realGastosOpen, setRealGastosOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState({ amount: '', rate: '' });
@@ -64,13 +63,9 @@ export function CierresView({ sales, cashBacks, tips, expenses, methods, onDelet
 
   const totals: PeriodTotals = useMemo(() => {
     const fSales = sales.filter((s) => inRange(s.sale_date));
-    const fCash = cashBacks.filter((c) => inRange(c.entry_date));
-    const fTips = tips.filter((t) => inRange(t.entry_date));
 
     const grossUsd = fSales.reduce((a, s) => a + s.amount_usd, 0);
     const grossVes = fSales.reduce((a, s) => a + s.amount_ves, 0);
-    const cashBacksUsd = fCash.reduce((a, c) => a + (c.currency === 'USD' ? c.amount : c.bcv_rate ? c.amount / c.bcv_rate : 0), 0);
-    const tipsUsd = fTips.reduce((a, t) => a + (t.currency === 'USD' ? t.amount : t.bcv_rate ? t.amount / t.bcv_rate : 0), 0);
 
     const daySales = fSales.filter((s) => s.shift === 'diurno');
     const nightSales = fSales.filter((s) => s.shift === 'nocturno');
@@ -89,15 +84,15 @@ export function CierresView({ sales, cashBacks, tips, expenses, methods, onDelet
     return {
       grossUsd,
       grossVes,
-      cashBacksUsd,
-      tipsUsd,
-      netUsd: grossUsd - cashBacksUsd - tipsUsd,
+      cashBacksUsd: 0,
+      tipsUsd: 0,
+      netUsd: grossUsd,
       dayShift: { usd: daySales.reduce((a, s) => a + s.amount_usd, 0), ves: daySales.reduce((a, s) => a + s.amount_ves, 0), count: daySales.length },
       nightShift: { usd: nightSales.reduce((a, s) => a + s.amount_usd, 0), ves: nightSales.reduce((a, s) => a + s.amount_ves, 0), count: nightSales.length },
       byMethod: [...methodMap.values()].sort((a, b) => b.usd - a.usd),
       count: fSales.length,
     };
-  }, [sales, cashBacks, tips, range, methods]);
+  }, [sales, range, methods]);
 
   const filteredSales = useMemo(() => {
     return sales
@@ -216,7 +211,7 @@ export function CierresView({ sales, cashBacks, tips, expenses, methods, onDelet
         <StatCard
           title="Venta Neta del Período"
           value={formatUsd(totals.netUsd)}
-          sub="Brutas − vueltos − propinas"
+          sub="Ventas registradas por su monto real (vueltos se controlan en Liquidez)"
           icon={<span>Σ</span>}
           accent="blue"
         />
@@ -234,51 +229,7 @@ export function CierresView({ sales, cashBacks, tips, expenses, methods, onDelet
           icon={<span>％</span>}
           accent="amber"
         />
-        <StatCard
-          title="Utilidad Neta Real"
-          value={formatUsd(realTotals.realProfit)}
-          sub="Ventas Netas − Gastos Operativos"
-          icon={<span>$</span>}
-          accent="emerald"
-        />
       </div>
-
-      <Card>
-        <CardHeader
-          title="Cálculo de la Utilidad Neta Real"
-          icon={<Calculator size={17} />}
-          action={
-            <button onClick={() => setRealGastosOpen(!realGastosOpen)} className="text-sm text-sky-600 hover:text-sky-700 font-medium">
-              {realGastosOpen ? 'Ocultar detalle' : 'Ver detalle'}
-            </button>
-          }
-        />
-        {realGastosOpen && (
-          <CardContent>
-            <div className="grid gap-3 sm:grid-cols-4 text-sm">
-              <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3">
-                <p className="text-xs text-emerald-700 font-medium">Ventas Netas</p>
-                <p className="font-bold text-emerald-800 tabular-nums mt-0.5">{formatUsd(totals.netUsd)}</p>
-                <p className="text-[10px] text-emerald-600/70 mt-0.5">Brutas − vueltos − propinas de turnos</p>
-              </div>
-              <div className="rounded-xl bg-rose-50 border border-rose-100 p-3">
-                <p className="text-xs text-rose-700 font-medium">− Gastos Operativos</p>
-                <p className="font-bold text-rose-800 tabular-nums mt-0.5">{formatUsd(realTotals.opUsd)}</p>
-                <p className="text-[10px] text-rose-600/70 mt-0.5">{formatBs(realTotals.opVes)}</p>
-              </div>
-              <div className="rounded-xl bg-sky-50 border border-sky-100 p-3">
-                <p className="text-xs text-sky-700 font-medium">Vueltos/Propinas en Gastos</p>
-                <p className="font-bold text-sky-800 tabular-nums mt-0.5">{formatUsd(realTotals.liqUsd)}</p>
-                <p className="text-[10px] text-sky-600/70 mt-0.5">No se descuentan dos veces</p>
-              </div>
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                <p className="text-xs text-slate-600 font-medium">= Utilidad Neta Real</p>
-                <p className={`font-bold tabular-nums mt-0.5 ${realTotals.realProfit >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>{formatUsd(realTotals.realProfit)}</p>
-              </div>
-            </div>
-          </CardContent>
-        )}
-      </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>

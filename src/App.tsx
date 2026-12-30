@@ -24,7 +24,7 @@ type View = 'registro' | 'liquidez' | 'inventario' | 'gastos' | 'cierres' | 'res
 
 const ROLE_ALLOWED_VIEWS: Record<Exclude<AppRole, null>, View[]> = {
   admin: ['registro', 'liquidez', 'inventario', 'recetas', 'gastos', 'cierres', 'resumen', 'bancos', 'proveedores', 'metodos'],
-  gastos: ['gastos'],
+  gastos: ['gastos', 'liquidez'],
   inventario: ['inventario'],
 };
 
@@ -274,7 +274,7 @@ export default function App() {
           />
         )}
 
-        {view === 'liquidez' && isAdmin && (
+        {view === 'liquidez' && (isAdmin || role === 'gastos') && (
           <LiquidezView
             methods={data.methods}
             sales={data.sales}
